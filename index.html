@@ -143,7 +143,7 @@ body.espera,body.espera button{cursor:progress}
   <aside>
     <img id="logo2" alt="Grupo Miranda Coelho">
     <h3>Compras/Fiscal/Financeiro</h3>
-    <button data-tab="nova">Nova solicitação</button>
+    <button data-tab="nova" id="tabNova">Nova solicitação</button>
     <button data-tab="minhas">Minhas solicitações <span class="count" id="nMinhas"></span></button>
     <button data-tab="pend">Pendentes <span class="count" id="nPend"></span></button>
     <button data-tab="conc">Concluídas <span class="count" id="nConc"></span></button>
@@ -169,7 +169,7 @@ body.espera,body.espera button{cursor:progress}
           <div><label for="tipo">Tipo de solicitação</label><select id="tipo"><option value="">Selecione</option><option value="total">Recusa total</option><option value="parcial">Recusa parcial</option></select><div class="hint" id="hTipo"></div>
             <div class="simnao" role="radiogroup" aria-label="Sem financeiro?"><span>Sem financeiro?</span><label><input type="radio" name="semFin" value="sim"> Sim</label><label><input type="radio" name="semFin" value="nao"> Não</label></div>
             <div class="simnao" role="radiogroup" aria-label="Destacar o transportador?"><span>Destacar o transportador?</span><label><input type="radio" name="destacar" value="sim"> Sim</label><label><input type="radio" name="destacar" value="nao"> Não</label></div>
-            <div id="boxTransp" hidden><label for="transp">CNPJ do transportador</label><select id="transp"></select><div class="hint">Não achou? Peça ao administrador para cadastrar.</div></div></div>
+            <div id="boxTransp" hidden><label for="transp">CNPJ do transportador</label><select id="transp"></select><div class="hint">Não achou? Peça ao setor fiscal para cadastrar.</div></div></div>
           <div><label for="filial">Filial (CNPJ)</label><select id="filial"><option value="">Selecione</option></select></div>
           <div><label for="forn">Fornecedor</label><input id="forn" maxlength="80"></div>
           <div><label for="nf">Número da NF de referência</label><input id="nf" inputmode="numeric" maxlength="44"></div>
@@ -317,12 +317,12 @@ async function api(acao,dados={},fundo=false){
 function cabecalho(){
   $("who").textContent=me.nome;$("papel").textContent=FUNC[me.funcao]+(me.admin?" · Administrador":"");
   $("avatar").textContent=me.nome.split(/\s+/).map(p=>p[0]).slice(0,2).join("").toUpperCase();
-  $("tabUsers").hidden=$("tabCad").hidden=!me.admin;
+  $("tabUsers").hidden=!me.admin;$("tabCad").hidden=!podeCad();$("tabNova").hidden=!podeNova();
 }
 function aplicar(res){
   me=res.eu;hoje=res.hoje;db={itens:res.itens,usuarios:res.usuarios||[],transportadores:res.transportadores||[]};
   cabecalho();
-  if(!me.admin&&(tabAtual==="users"||tabAtual==="cad"))tabAtual="pend";
+  if((tabAtual==="users"&&!me.admin)||(tabAtual==="cad"&&!podeCad())||(tabAtual==="nova"&&!podeNova()))tabAtual="pend";
   // mantém aberto o histórico que a pessoa estava lendo
   const abertos=[...document.querySelectorAll("article details[open]")].map(d=>[d.closest("section").id,d.parentElement.dataset.id]);
   show(tabAtual);
@@ -539,6 +539,8 @@ function renderInfo(){
 $("mes").onchange=$("medida").onchange=()=>renderInfo();
 
 /* ---------- transportadores ---------- */
+// quem vê cada aba; o administrador vê todas
+const podeCad=()=>!!me&&(!!me.admin||me.funcao==="fiscal"), podeNova=()=>!!me&&(!!me.admin||me.funcao==="comprador");
 const cnpjLimpo=s=>String(s).toUpperCase().replace(/[.\/\-\s]/g,"");
 const cnpjFmt=c=>c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/,"$1.$2.$3/$4-$5");
 // vale o CNPJ numérico e o alfanumérico (letras valem o código ASCII menos 48)
@@ -560,7 +562,7 @@ function renderCad(){
   sel.replaceChildren(new Option(lista.length?"Selecione":"Nenhum transportador cadastrado",""),...lista.map(t=>new Option(`${cnpjFmt(t.cnpj)} · ${t.nome}`,t.cnpj)));
   sel.value=lista.some(t=>t.cnpj===antes)?antes:"";
   $("hTransp").textContent=`Transportadores cadastrados (${lista.length})`;
-  $("lTransp").replaceChildren(...(me?.admin?lista:[]).map(t=>{
+  $("lTransp").replaceChildren(...(podeCad()?lista:[]).map(t=>{
     const c=el("article","card item"),top=el("div","top"),h=el("div");c.dataset.cnpj=t.cnpj;
     h.append(el("b",null,t.nome),document.createTextNode(" · CNPJ "+cnpjFmt(t.cnpj)));
     top.append(h,botao("Excluir","sec",async()=>{if(confirm(`Excluir o transportador ${t.nome}? As solicitações já abertas continuam mostrando os dados dele.`)&&await excluirTransp(t.cnpj))flash("Transportador excluído.")}));
@@ -872,6 +874,7 @@ $("cancelEd").onclick=()=>{limparForm();flash();show("pend")};
 
 $("fNova").onsubmit=async e=>{
   e.preventDefault();
+  if(!podeNova())return;
   const v=id=>$(id).value.trim(), {itens,seq}=load();
   const tipo=v("tipo"), forn=v("forn"), nf=v("nf"), valor=cents(v("valor")), linhas=linhasProd(), prods=linhas.map(x=>({nome:x.nome,qtd:(x.nfq?qtdeXml:qtde)(x.qtd),unit:preco(x.unit),valor:cents(x.valor),...(x.nfq?{nfq:x.nfq,nft:x.nft,un:x.un}:{})})), soma=prods.reduce((t,x)=>t+(x.valor||0),0), cred=tipo==="parcial"?soma:null, obs=v("obs"), filial=v("filial"), emissao=v("emissao"), pag=v("pag");
   const semFin=marcado("semFin"), destacar=marcado("destacar"), transp=destacar==="sim"?listaTransp().find(t=>t.cnpj===v("transp")):null;
