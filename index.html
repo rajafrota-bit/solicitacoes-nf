@@ -12,6 +12,9 @@
 :root{color-scheme:dark;--bg:#171717;--side:#121212;--card:#262626;--card2:#2d2d2d;--ink:#f4f4f4;--mut:#a3a3a3;--line:#404040;--pri:#f7a928;--pri-ink:#1b1200;--ok:#5fd07a;--err:#ff7b7b;--errbg:#43201f;--destaque:#f7a928;--parcbg:#40300f;--logo:none;--borda-av:#fff}
 :root[data-tema=claro]{color-scheme:light;--bg:#f4f4f2;--side:#fff;--card:#fff;--card2:#ececea;--ink:#1c1c1c;--mut:#5f5f5f;--line:#cfcfcb;--ok:#176c2f;--err:#b3261e;--errbg:#fbe3e1;--destaque:#8a5300;--parcbg:#fdeccb;--logo:brightness(0);--borda-av:#cfcfcb}
 #logo,#logo2{filter:var(--logo)}
+.ccLinha{display:flex;gap:8px}.ccLinha input{flex:1;min-width:0}
+.ccChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ccChips button{font-weight:500;font-size:12px;padding:3px 10px;border-radius:99px;overflow-wrap:anywhere}
 button.tema{position:relative;display:inline-flex;align-items:center;justify-content:space-between;width:60px;height:30px;padding:0 7px;border-radius:99px;border:1px solid var(--line);background:var(--card2);color:var(--mut);flex:none;vertical-align:middle}
 .tema svg{position:relative;width:16px;height:16px}
 .tema .bola{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:var(--pri);transform:translateX(30px);transition:transform .2s}
@@ -131,6 +134,9 @@ details{color:var(--mut);font-size:12px}details li{overflow-wrap:anywhere}
 .prod.xml input:disabled,.prod.xml input[readonly],#fNova .row input[readonly]{opacity:.7}
 @media (max-width:900px){.prod.xml{grid-template-columns:auto 1fr}.prod.xml>div{grid-column:2}}
 .grupo{font-size:14px;margin:18px 0 8px}
+.simnao{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:14px;font-size:13px}.simnao span{color:var(--mut);min-width:170px}
+.simnao label{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink);cursor:pointer}.simnao input{width:18px;height:18px;margin:0;padding:0;accent-color:var(--destaque)}
+#fTransp{margin-bottom:16px}
 body.espera,body.espera button{cursor:progress}
 </style>
 <div id="app" hidden>
@@ -141,8 +147,10 @@ body.espera,body.espera button{cursor:progress}
     <button data-tab="minhas">Minhas solicitações <span class="count" id="nMinhas"></span></button>
     <button data-tab="pend">Pendentes <span class="count" id="nPend"></span></button>
     <button data-tab="conc">Concluídas <span class="count" id="nConc"></span></button>
+    <button data-tab="just">Justificadas <span class="count" id="nJust"></span></button>
     <button data-tab="canc">Canceladas <span class="count" id="nCanc"></span></button>
     <button data-tab="info">Informativo</button>
+    <button data-tab="cad" id="tabCad" hidden>Cadastros</button>
     <button data-tab="users" id="tabUsers" hidden>Usuários <span class="count" id="nUsers"></span></button>
     
   </aside>
@@ -158,7 +166,10 @@ body.espera,body.espera button{cursor:progress}
           <p class="hint" id="xmlInfo" role="status">Sem o XML, preencha à mão.</p><p class="err" id="xmlAviso" role="alert" hidden></p></div>
         <div class="row">
           <div><label for="data">Data de abertura</label><input id="data" readonly><div class="hint">Preenchida pelo sistema</div></div>
-          <div><label for="tipo">Tipo de solicitação</label><select id="tipo"><option value="">Selecione</option><option value="total">Recusa total</option><option value="parcial">Recusa parcial</option></select><div class="hint" id="hTipo"></div></div>
+          <div><label for="tipo">Tipo de solicitação</label><select id="tipo"><option value="">Selecione</option><option value="total">Recusa total</option><option value="parcial">Recusa parcial</option></select><div class="hint" id="hTipo"></div>
+            <div class="simnao" role="radiogroup" aria-label="Sem financeiro?"><span>Sem financeiro?</span><label><input type="radio" name="semFin" value="sim"> Sim</label><label><input type="radio" name="semFin" value="nao"> Não</label></div>
+            <div class="simnao" role="radiogroup" aria-label="Destacar o transportador?"><span>Destacar o transportador?</span><label><input type="radio" name="destacar" value="sim"> Sim</label><label><input type="radio" name="destacar" value="nao"> Não</label></div>
+            <div id="boxTransp" hidden><label for="transp">CNPJ do transportador</label><select id="transp"></select><div class="hint">Não achou? Peça ao administrador para cadastrar.</div></div></div>
           <div><label for="filial">Filial (CNPJ)</label><select id="filial"><option value="">Selecione</option></select></div>
           <div><label for="forn">Fornecedor</label><input id="forn" maxlength="80"></div>
           <div><label for="nf">Número da NF de referência</label><input id="nf" inputmode="numeric" maxlength="44"></div>
@@ -180,6 +191,7 @@ body.espera,body.espera button{cursor:progress}
     <section id="pend" hidden><div class="kpis" id="kpis"></div><div id="lPend"></div></section>
     <section id="minhas" hidden></section>
     <section id="conc" hidden></section>
+    <section id="just" hidden></section>
     <section id="canc" hidden></section>
     <section id="info" hidden>
       <div class="filtros">
@@ -191,6 +203,16 @@ body.espera,body.espera button{cursor:progress}
       <div class="card"><h2 id="gTit"></h2><p class="hint" id="gNota"></p><div id="grafico"></div>
         <details id="gTab"><summary>Ver em tabela</summary><table><thead><tr><th>Filial (CNPJ)</th><th>Solicitações</th><th>Valor das NFs</th><th>Valor a creditar</th></tr></thead><tbody id="gCorpo"></tbody></table></details>
       </div>
+    </section>
+    <section id="cad" hidden>
+      <form class="card" id="fTransp" novalidate>
+        <h2 class="grupo">Cadastrar transportador</h2>
+        <div class="row"><div><label for="trNome">Razão social</label><input id="trNome" maxlength="80" autocomplete="off"></div>
+          <div><label for="trCnpj">CNPJ</label><input id="trCnpj" maxlength="18" autocomplete="off" placeholder="00.000.000/0000-00"></div></div>
+        <p class="err" id="eTransp" role="alert" hidden></p>
+        <p class="actions"><button id="bTransp">Cadastrar</button></p>
+      </form>
+      <h2 class="grupo" id="hTransp"></h2><div id="lTransp"></div>
     </section>
     <section id="users" hidden><p class="hint">Cadastros novos aparecem primeiro. Quem não pode cancelar, apenas pede o cancelamento.</p><p><button type="button" id="btnNovo">Novo usuário</button></p><div id="lUsers"></div></section>
   </main>
@@ -213,6 +235,9 @@ dialog .actions{justify-content:flex-end;margin-top:16px}
     <p class="err" id="difNota" role="status" hidden></p>
     <label for="obsF" id="lObsF"></label><textarea id="obsF" maxlength="1000"></textarea>
     <div id="boxAnexo"><label for="anexo">Anexar NF emitida pelo fiscal</label><input id="anexo" type="file" accept=".pdf,.xml,.png,.jpg,.jpeg"><div class="hint">PDF, XML ou imagem, até 5 MB.</div></div>
+    <div id="boxCc"><label for="ccNovo">E-mails em cópia (opcional)</label>
+      <div class="ccLinha"><input id="ccNovo" type="email" list="histCc" maxlength="80" autocomplete="off" placeholder="Digite o e-mail e pressione Enter"><button type="button" class="sec" id="ccAdd">Adicionar</button></div>
+      <datalist id="histCc"></datalist><div id="ccChips" class="ccChips"></div></div>
     <p class="err" id="eDlg" role="alert" hidden></p>
     <div class="actions"><button type="button" class="sec" id="cancel">Cancelar</button><button id="okDlg"></button></div>
   </form>
@@ -263,7 +288,7 @@ const MAX=5*1024*1024, PRAZO=3;
 const FILIAIS=[["MG","0001-17"],["BA","0002-06"],["ES","0004-60"],["PE","0005-40"],["PA","0006-21"],["BA","0007-02"],["SP","0008-93"],["MA","0009-74"],["GO","0010-08"],["MG","0011-99"],["ES","0012-70"],["MG","0013-50"],["PE","0014-31"]].map(([uf,fim])=>`${uf} · 23.808.561/${fim}`);
 for(const f of FILIAIS)$("filial").append(new Option(f,f));
 const FUNC={comprador:"Comprador",fiscal:"Setor fiscal"}, TIPO={total:"Recusa total",parcial:"Recusa parcial"};
-let me=null, db={itens:[],usuarios:[]}, hoje="", cadastro=false, editando=null, dlgAcao=null, pickId=null, ocupado=false, tabAtual="nova", versaoTela=0, downloads=null;
+let me=null, db={itens:[],usuarios:[],transportadores:[]}, hoje="", cadastro=false, editando=null, dlgAcao=null, pickId=null, ocupado=false, tabAtual="nova", versaoTela=0, downloads=null;
 const sess={get:()=>{try{return sessionStorage.getItem("nf.token")}catch(e){return null}},set:t=>{try{t?sessionStorage.setItem("nf.token",t):sessionStorage.removeItem("nf.token")}catch(e){}}};
 let token=sess.get();
 const iso=()=>hoje, load=()=>db;
@@ -292,15 +317,16 @@ async function api(acao,dados={},fundo=false){
 function cabecalho(){
   $("who").textContent=me.nome;$("papel").textContent=FUNC[me.funcao]+(me.admin?" · Administrador":"");
   $("avatar").textContent=me.nome.split(/\s+/).map(p=>p[0]).slice(0,2).join("").toUpperCase();
-  $("tabUsers").hidden=!me.admin;
+  $("tabUsers").hidden=$("tabCad").hidden=!me.admin;
 }
 function aplicar(res){
-  me=res.eu;hoje=res.hoje;db={itens:res.itens,usuarios:res.usuarios||[]};
+  me=res.eu;hoje=res.hoje;db={itens:res.itens,usuarios:res.usuarios||[],transportadores:res.transportadores||[]};
   cabecalho();
-  if(!me.admin&&tabAtual==="users")tabAtual="pend";
+  if(!me.admin&&(tabAtual==="users"||tabAtual==="cad"))tabAtual="pend";
   // mantém aberto o histórico que a pessoa estava lendo
   const abertos=[...document.querySelectorAll("article details[open]")].map(d=>[d.closest("section").id,d.parentElement.dataset.id]);
   show(tabAtual);
+  if(!res.transportadores)flash("Atenção: o Apps Script está desatualizado. Avise o administrador.");
   for(const [s,id] of abertos){const d=$(s).querySelector(`article[data-id="${id}"] details`);if(d)d.open=true}
 }
 // resposta de atualização que chega depois de outra ação é descartada
@@ -341,7 +367,7 @@ async function iniciar(){
   try{await atualizar();limparForm()}catch(e){flash(e.message)}
 }
 function encerrar(){
-  token=null;sess.set(null);me=null;hoje="";db={itens:[],usuarios:[]};
+  token=null;sess.set(null);me=null;hoje="";db={itens:[],usuarios:[],transportadores:[]};
   for(const d of document.querySelectorAll("dialog"))d.open&&d.close();
   for(const id of ["lPend","minhas","conc","canc","lUsers"])$(id).replaceChildren();
   $("app").hidden=true;$("login").hidden=false;modo(false);
@@ -367,20 +393,20 @@ $("fLogin").onsubmit=async e=>{
 $("out").onclick=async()=>{const t=token;encerrar();try{await fetch(API_URL,{method:"POST",body:JSON.stringify({acao:"sair",token:t})})}catch(e){}};
 $("atualizar").onclick=async()=>{if(ocupado)return;try{await atualizar();flash("Lista atualizada.")}catch(e){flash(e.message)}};
 // atualiza sozinho a cada minuto, sem atrapalhar quem está no meio de uma ação
-setInterval(()=>{if(me&&!me.trocar&&!ocupado&&!document.hidden&&tabAtual!=="users"&&tabAtual!=="nova"&&!document.querySelector("dialog[open]"))atualizar(true).catch(()=>{})},60000);
+setInterval(()=>{if(me&&!me.trocar&&!ocupado&&!document.hidden&&tabAtual!=="users"&&tabAtual!=="cad"&&tabAtual!=="nova"&&!document.querySelector("dialog[open]"))atualizar(true).catch(()=>{})},60000);
 
 /* ---------- navegação ---------- */
 function show(tab){
   tabAtual=tab;
-  for(const s of ["nova","minhas","pend","conc","canc","info","users"])$(s).hidden=s!==tab;
+  for(const s of ["nova","minhas","pend","conc","just","canc","info","cad","users"])$(s).hidden=s!==tab;
   document.querySelectorAll("[data-tab]").forEach(b=>b.dataset.tab===tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  $("titulo").textContent=tab==="nova"?(editando?`Corrigir solicitação #${editando}`:"Nova solicitação"):{minhas:"Minhas solicitações",pend:"Solicitações pendentes",conc:"Solicitações concluídas",canc:"Solicitações canceladas",info:"Informativo",users:"Usuários"}[tab];
+  $("titulo").textContent=tab==="nova"?(editando?`Corrigir solicitação #${editando}`:"Nova solicitação"):{minhas:"Minhas solicitações",pend:"Solicitações pendentes",conc:"Solicitações concluídas",just:"Solicitações justificadas",canc:"Solicitações canceladas",info:"Informativo",cad:"Cadastros",users:"Usuários"}[tab];
   render();
 }
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{flash();if(editando)limparForm();show(b.dataset.tab)});
 
 /* ---------- listas ---------- */
-const situacao=i=>i.status==="X"?["Cancelada","dev"]:i.canc?["Cancelamento solicitado","dev"]:i.status==="C"?["Concluída","fim"]:i.status==="D"?["Devolvida para correção","dev"]:i.tipo==="parcial"?["Aguardando emissão pelo fiscal",""]:i.anexo?["NF anexada, aguardando fiscal",""]:["Aguardando NF do comprador",""];
+const situacao=i=>i.status==="J"?["Não emissão justificada","dev"]:i.status==="X"?["Cancelada","dev"]:i.canc?["Cancelamento solicitado","dev"]:i.status==="C"?["Concluída","fim"]:i.status==="D"?["Devolvida para correção","dev"]:i.tipo==="parcial"?["Aguardando emissão pelo fiscal",""]:i.anexo?["NF anexada, aguardando fiscal",""]:["Aguardando NF do comprador",""];
 const diasAberta=i=>Math.round((Date.parse(iso())-Date.parse(i.data))/864e5);
 const atrasada=i=>i.status==="P"&&!i.canc&&i.tipo==="total"&&!i.anexo&&diasAberta(i)>=PRAZO;
 const botao=(rotulo,cls,fn)=>{const b=el("button",cls,rotulo);b.type="button";b.onclick=fn;return b};
@@ -392,12 +418,15 @@ function card(i){
   const [st,cls]=situacao(i);top.append(h,el("span","st "+cls,st));
   const facts=el("div","facts");
   const add=(k,v)=>{const d=el("div");d.append(el("span",null,k),document.createTextNode(v));facts.append(d)};
-  const dias=Math.round((Date.parse(i.status==="C"?i.dataC:i.status==="X"?i.dataX:iso())-Date.parse(i.data))/864e5);
+  const dias=Math.round((Date.parse(i.status==="J"?i.dataJ:i.status==="C"?i.dataC:i.status==="X"?i.dataX:iso())-Date.parse(i.data))/864e5);
   add("Filial",i.filial);add("Emissão da NF",br(i.emissao));add("Pagamento",i.pag);add("Abertura",br(i.data));add("Aberta por",i.por);add("Valor da NF",money(i.valor));
   if(i.cred!=null)add("Valor a creditar",money(i.cred));
-  add(i.status==="C"?"Tempo até concluir":i.status==="X"?"Tempo até cancelar":"Em aberto",dias===1?"1 dia":dias+" dias");
+  add(i.status==="J"?"Tempo até justificar":i.status==="C"?"Tempo até concluir":i.status==="X"?"Tempo até cancelar":"Em aberto",dias===1?"1 dia":dias+" dias");
   if(i.status==="C"){add("Conclusão",br(i.dataC));add("Concluída por",i.concPor);if(i.nfE){add("NF emitida",i.nfE);add("Valor da NF emitida",money(i.vE))}}
   if(i.status==="X"){add("Cancelamento",br(i.dataX));add("Cancelada por",i.cancPor)}
+  if(i.status==="J"){add("Justificativa em",br(i.dataJ));add("Justificada por",i.justPor)}
+  if(i.semFin)add("Sem financeiro",i.semFin==="sim"?"Sim":"Não");
+  if(i.destacar)add("Destacar transportador",i.transp?nomeTransp(i.transp):"Não");
   c.append(top);
   if(atrasada(i)){c.classList.add("late");c.append(el("div","alerta",`Atrasada: ${diasAberta(i)} dias sem a NF do comprador (prazo de ${PRAZO} dias)`))}
   c.append(facts);
@@ -413,6 +442,7 @@ function card(i){
   if(i.status==="C"&&i.vE&&divergencia(i,i.vE))c.append(el("div","alerta","NF emitida com valor divergente. "+divergencia(i,i.vE)));
   if(i.obsF)c.append(el("div","obs","Fiscal: "+i.obsF));
   if(i.canc)c.append(el("div","obs dev",`Cancelamento pedido por ${i.canc.por}: ${i.canc.motivo}`));
+  if(i.status==="J")c.append(el("div","obs dev","Justificativa da não emissão: "+i.justJ));
   if(i.status==="X")c.append(el("div","obs dev","Motivo do cancelamento: "+i.motivoX));
   const act=el("div","actions"), comp=me.funcao==="comprador";
   if(i.anexo)act.append(botao("Baixar anexo: "+i.anexo.nome,"sec",()=>baixar(i)));
@@ -430,7 +460,9 @@ function card(i){
     }else{
       const b=botao("Concluir solicitação",null,()=>abrirDlg("concluir",i));
       b.disabled=i.tipo==="total"&&!i.anexo;
-      act.append(b,botao("Devolver para correção","sec",()=>abrirDlg("devolver",i)));
+      act.append(b);
+      if(i.tipo==="parcial")act.append(botao("Justificar não emissão","sec",()=>abrirDlg("justificar",i)));
+      act.append(botao("Devolver para correção","sec",()=>abrirDlg("devolver",i)));
       if(b.disabled)act.append(el("span","hint","Libera quando o comprador anexar a NF"));
     }
   }
@@ -448,8 +480,9 @@ function render(){
   const {itens}=load();
   const abertas=itens.filter(i=>i.status==="P"||i.status==="D").sort((a,b)=>a.data.localeCompare(b.data)||a.id-b.id);
   const feitas=itens.filter(i=>i.status==="C").sort((a,b)=>b.dataC.localeCompare(a.dataC)||b.id-a.id);
+  const justificadas=itens.filter(i=>i.status==="J").sort((a,b)=>b.dataJ.localeCompare(a.dataJ)||b.id-a.id);
   const canceladas=itens.filter(i=>i.status==="X").sort((a,b)=>b.dataX.localeCompare(a.dataX)||b.id-a.id);
-  $("nCanc").textContent=canceladas.length;$("nPend").textContent=abertas.length;$("nConc").textContent=feitas.length;
+  $("nCanc").textContent=canceladas.length;$("nJust").textContent=justificadas.length;$("nPend").textContent=abertas.length;$("nConc").textContent=feitas.length;
   const kpi=(t,v,cls="")=>{const d=el("div","kpi "+cls);d.append(el("span",null,t),el("b",null,v));return d};
   const p=abertas.filter(i=>i.status==="P"&&!i.canc);
   $("kpis").replaceChildren(
@@ -461,15 +494,18 @@ function render(){
     kpi("Valor a creditar em aberto",money(abertas.reduce((s,i)=>s+(i.cred||0),0))));
   $("lPend").replaceChildren(...(abertas.length?abertas.map(card):[el("p","hint","Nenhuma solicitação pendente.")]));
   $("conc").replaceChildren(...(feitas.length?feitas.map(card):[el("p","hint","Nenhuma solicitação concluída.")]));
+  const semNf=el("div","kpis");semNf.append(kpi("Valor a creditar sem NF emitida",money(justificadas.reduce((s,i)=>s+(i.cred||0),0))));
+  $("just").replaceChildren(...(justificadas.length?[semNf,...justificadas.map(card)]:[el("p","hint","Nenhuma solicitação justificada.")]));
   $("canc").replaceChildren(...(canceladas.length?canceladas.map(card):[el("p","hint","Nenhuma solicitação cancelada.")]));
   // "minhas": as que abri ou em que agi; registros antigos só têm o nome
   const eu=(login,nome)=>login?login===me.login:nome===me.nome;
-  const grupos=[["Em aberto",abertas],["Concluídas",feitas],["Canceladas",canceladas]].map(([t,l])=>[t,me?l.filter(i=>eu(i.porU,i.por)||i.hist.some(x=>eu(x.u,x.quem))):[]]);
+  const grupos=[["Em aberto",abertas],["Concluídas",feitas],["Justificadas",justificadas],["Canceladas",canceladas]].map(([t,l])=>[t,me?l.filter(i=>eu(i.porU,i.por)||i.hist.some(x=>eu(x.u,x.quem))):[]]);
   $("nMinhas").textContent=grupos[0][1].length;
   const minhas=grupos.filter(([,l])=>l.length).flatMap(([t,l])=>[el("h2","grupo",`${t} (${l.length})`),...l.map(card)]);
   $("minhas").replaceChildren(...(minhas.length?minhas:[el("p","hint","Você ainda não abriu nem movimentou nenhuma solicitação.")]));
   renderInfo();
   renderUsers();
+  renderCad();
   if(!editando)$("data").value=br(iso());
 }
 const escolha=(rotulo,opcoes,valor)=>{const l=el("label",null,rotulo),x=el("select");for(const [v,t] of opcoes){const o=el("option",null,t);o.value=v;x.append(o)}x.value=valor;l.append(x);return [l,x]};
@@ -485,7 +521,7 @@ function renderInfo(){
   const tile=(t,v,cls="")=>{const d=el("div","kpi "+cls);d.append(el("span",null,t),el("b",null,v));return d};
   $("kInfo").replaceChildren(
     tile("Valor total a creditar no mês",money(soma(validas,"cred")),"heroi"),
-    tile("Solicitações no mês",doMes.length),tile("Concluídas (aprovadas)",n("C")),
+    tile("Solicitações no mês",doMes.length),tile("Concluídas (aprovadas)",n("C")),tile("Justificadas (sem NF)",n("J")),
     tile("Pendentes",n("P")),tile("Devolvidas para correção",n("D")),tile("Canceladas",n("X")));
   const medida=$("medida").value;
   $("gTit").textContent=(medida==="cred"?"Valor a creditar":"Valor das NFs")+" por CNPJ";
@@ -501,6 +537,45 @@ function renderInfo(){
   $("gCorpo").replaceChildren(...linhas.map(x=>{const tr=el("tr");tr.append(...[x.f,x.q,money(x.valor),money(x.cred)].map(v=>el("td",null,v)));return tr}));
 }
 $("mes").onchange=$("medida").onchange=()=>renderInfo();
+
+/* ---------- transportadores ---------- */
+const cnpjLimpo=s=>String(s).toUpperCase().replace(/[.\/\-\s]/g,"");
+const cnpjFmt=c=>c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/,"$1.$2.$3/$4-$5");
+// vale o CNPJ numérico e o alfanumérico (letras valem o código ASCII menos 48)
+function cnpjValido(c){
+  if(!/^[0-9A-Z]{12}\d{2}$/.test(c)||/^(.)\1+$/.test(c))return false;
+  const dv=n=>{let s=0,p=2;for(let k=n-1;k>=0;k--){s+=(c.charCodeAt(k)-48)*p;p=p===9?2:p+1}return s%11<2?0:11-s%11};
+  return dv(12)===+c[12]&&dv(13)===+c[13];
+}
+const nomeTransp=t=>`${t.nome} · ${cnpjFmt(t.cnpj)}`;
+const listaTransp=()=>[...(load().transportadores||[])].sort((a,b)=>a.nome.localeCompare(b.nome));
+function mostrarTransp(){$("boxTransp").hidden=marcado("destacar")!=="sim"}
+const marcado=n=>document.querySelector(`input[name=${n}]:checked`)?.value||"";
+const marcar=(n,v)=>document.querySelectorAll(`input[name=${n}]`).forEach(r=>r.checked=r.value===v);
+document.querySelectorAll("input[name=destacar]").forEach(r=>r.onchange=()=>{mostrarTransp();fail("eNova")});
+document.querySelectorAll("input[name=semFin]").forEach(r=>r.onchange=()=>fail("eNova"));
+$("transp").onchange=()=>fail("eNova");
+function renderCad(){
+  const lista=listaTransp(), sel=$("transp"), antes=sel.value;
+  sel.replaceChildren(new Option(lista.length?"Selecione":"Nenhum transportador cadastrado",""),...lista.map(t=>new Option(`${cnpjFmt(t.cnpj)} · ${t.nome}`,t.cnpj)));
+  sel.value=lista.some(t=>t.cnpj===antes)?antes:"";
+  $("hTransp").textContent=`Transportadores cadastrados (${lista.length})`;
+  $("lTransp").replaceChildren(...(me?.admin?lista:[]).map(t=>{
+    const c=el("article","card item"),top=el("div","top"),h=el("div");c.dataset.cnpj=t.cnpj;
+    h.append(el("b",null,t.nome),document.createTextNode(" · CNPJ "+cnpjFmt(t.cnpj)));
+    top.append(h,botao("Excluir","sec",async()=>{if(confirm(`Excluir o transportador ${t.nome}? As solicitações já abertas continuam mostrando os dados dele.`)&&await excluirTransp(t.cnpj))flash("Transportador excluído.")}));
+    c.append(top);return c;
+  }));
+}
+["trNome","trCnpj"].forEach(id=>$(id).oninput=()=>fail("eTransp"));
+$("fTransp").onsubmit=async e=>{
+  e.preventDefault();fail("eTransp");
+  const nome=$("trNome").value.trim(), cnpj=cnpjLimpo($("trCnpj").value);
+  if(!nome)return fail("eTransp","Informe a razão social.");
+  if(!cnpjValido(cnpj))return fail("eTransp","CNPJ inválido. Confira os dígitos.");
+  if(listaTransp().some(t=>t.cnpj===cnpj))return fail("eTransp","Esse CNPJ já está cadastrado.");
+  if(await salvarTransp(cnpj,nome)){$("fTransp").reset();flash(`Transportador ${nome} cadastrado.`)}
+};
 
 /* ---------- exportação para Excel (.xlsx montado no próprio navegador) ---------- */
 const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
@@ -533,9 +608,9 @@ function folha(cab,linhas,larguras){
 }
 function montarXlsx(lista){
   const sit=i=>i.status==="X"?"Cancelada":i.canc?"Cancelamento solicitado":situacao(i)[0];
-  const f1=folha(["Nº","Abertura","Tipo","Situação","Filial (CNPJ)","Fornecedor","NF de referência","Emissão da NF","Forma de pagamento","Valor da NF","Valor a creditar","Motivo da solicitação","Aberta por","Conclusão","Concluída por","Comentário do fiscal","NF emitida","Valor da NF emitida","Cancelamento","Cancelada por","Motivo do cancelamento","Anexo","Chave de acesso"],
-    lista.map(i=>{const c=i.status==="C",x=i.status==="X";return [i.id,data(i.data),TIPO[i.tipo],sit(i),i.filial,i.forn,i.nf,data(i.emissao),i.pag,dinheiro(i.valor),dinheiro(i.cred),i.obs,i.por,c?data(i.dataC):null,c?i.concPor:null,c?i.obsF:null,c?i.nfE:null,c?dinheiro(i.vE):null,x?data(i.dataX):null,x?i.cancPor:null,x?i.motivoX:null,i.anexo?.nome,i.chave]}),
-    [6,12,15,30,28,28,16,14,20,15,16,45,18,12,18,30,16,20,14,18,30,24,48]);
+  const f1=folha(["Nº","Abertura","Tipo","Situação","Filial (CNPJ)","Fornecedor","NF de referência","Emissão da NF","Forma de pagamento","Valor da NF","Valor a creditar","Motivo da solicitação","Aberta por","Conclusão","Concluída por","Comentário do fiscal","NF emitida","Valor da NF emitida","Cancelamento","Cancelada por","Motivo do cancelamento","Anexo","Chave de acesso","Justificada em","Justificada por","Justificativa da não emissão","Sem financeiro","Destacar transportador","Transportador","CNPJ do transportador"],
+    lista.map(i=>{const c=i.status==="C",x=i.status==="X";return [i.id,data(i.data),TIPO[i.tipo],sit(i),i.filial,i.forn,i.nf,data(i.emissao),i.pag,dinheiro(i.valor),dinheiro(i.cred),i.obs,i.por,c?data(i.dataC):null,c?i.concPor:null,c?i.obsF:null,c?i.nfE:null,c?dinheiro(i.vE):null,x?data(i.dataX):null,x?i.cancPor:null,x?i.motivoX:null,i.anexo?.nome,i.chave,i.status==="J"?data(i.dataJ):null,i.justPor,i.justJ,i.semFin?(i.semFin==="sim"?"Sim":"Não"):null,i.destacar?(i.destacar==="sim"?"Sim":"Não"):null,i.transp?.nome,i.transp?cnpjFmt(i.transp.cnpj):null]}),
+    [6,12,15,30,28,28,16,14,20,15,16,45,18,12,18,30,16,20,14,18,30,24,48,14,18,45,15,22,30,22]);
   const f2=folha(["Nº","NF de referência","Fornecedor","Filial (CNPJ)","Situação","Produto","Quantidade","Valor unitário","Total do item"],
     lista.flatMap(i=>(i.prods||[]).map(x=>[i.id,i.nf,i.forn,i.filial,sit(i),x.nome,x.qtd,x.unit?{v:x.unit,s:4}:null,dinheiro(x.valor)])),
     [6,16,28,28,30,36,12,15,15]);
@@ -556,6 +631,8 @@ $("exportar").onclick=async()=>{
   try{await entregar(nome,montarXlsx(lista));flash(`${lista.length} ${lista.length===1?"solicitação exportada":"solicitações exportadas"}: ${nome}`)}
   catch(e){flash("Não foi possível gerar o arquivo.")}
 };
+const salvarTransp=async(cnpj,nome)=>!!await enviar("salvarTransportador",{cnpj,nome},"eTransp");
+const excluirTransp=async cnpj=>!!await enviar("excluirTransportador",{cnpj});
 function renderUsers(){
   if(!me.admin)return $("lUsers").replaceChildren();
   $("nUsers").textContent=db.usuarios.filter(u=>u.status==="pendente").length||"";
@@ -777,7 +854,7 @@ $("addProd").onclick=()=>addProd().focus();
 function limparProds(lista){$("lProd").replaceChildren();(lista?.length?lista:[null]).forEach(addProd);somarProds()}
 
 function limparForm(){
-  editando=null;$("fNova").reset();limparXml();limparProds();tipoChange();fail("eNova");
+  editando=null;$("fNova").reset();limparXml();limparProds();tipoChange();mostrarTransp();fail("eNova");
   for(const id of ["valor","cred"])$(id).removeAttribute("aria-invalid");
   $("bNova").textContent="Abrir solicitação";$("cancelEd").hidden=true;$("data").value=br(iso());
 }
@@ -787,6 +864,7 @@ function corrigir(i){
   $("data").value=br(i.data);$("filial").value=i.filial;$("emissao").value=i.emissao;$("pag").value=i.pag;$("forn").value=i.forn;$("nf").value=i.nf;$("valor").value=money(i.valor);
   if(i.chave){nfe={chave:i.chave};travar(true);$("xmlInfo").textContent="Dados vieram do XML. Para incluir outros produtos da nota, envie o XML de novo."}
   limparProds(i.prods);marcarXml();ajustaTirar();
+  marcar("semFin",i.semFin);marcar("destacar",i.destacar);mostrarTransp();$("transp").value=i.transp?.cnpj||"";if($("transp").selectedIndex<0)$("transp").value="";
   $("obs").value=i.obs;$("bNova").textContent="Reenviar ao fiscal";$("cancelEd").hidden=false;
   flash("Devolvida pelo fiscal: "+i.motivo);show("nova");
 }
@@ -796,8 +874,12 @@ $("fNova").onsubmit=async e=>{
   e.preventDefault();
   const v=id=>$(id).value.trim(), {itens,seq}=load();
   const tipo=v("tipo"), forn=v("forn"), nf=v("nf"), valor=cents(v("valor")), linhas=linhasProd(), prods=linhas.map(x=>({nome:x.nome,qtd:(x.nfq?qtdeXml:qtde)(x.qtd),unit:preco(x.unit),valor:cents(x.valor),...(x.nfq?{nfq:x.nfq,nft:x.nft,un:x.un}:{})})), soma=prods.reduce((t,x)=>t+(x.valor||0),0), cred=tipo==="parcial"?soma:null, obs=v("obs"), filial=v("filial"), emissao=v("emissao"), pag=v("pag");
+  const semFin=marcado("semFin"), destacar=marcado("destacar"), transp=destacar==="sim"?listaTransp().find(t=>t.cnpj===v("transp")):null;
   let m="";
   if(!tipo)m="Selecione o tipo de solicitação.";
+  else if(!semFin)m="Marque se é sem financeiro: Sim ou Não.";
+  else if(!destacar)m="Marque se precisa destacar o transportador: Sim ou Não.";
+  else if(destacar==="sim"&&!transp)m="Selecione o CNPJ do transportador.";
   else if(!filial)m="Selecione a filial.";
   else if(!forn)m="Informe o fornecedor.";
   else if(!/^\d+$/.test(nf))m="O número da NF deve ter apenas dígitos.";
@@ -818,7 +900,7 @@ $("fNova").onsubmit=async e=>{
   try{if(f)arquivo=await lerArquivo(f)}catch(err){return fail("eNova",err)}
   $("bNova").disabled=true;
   const ed=editando;
-  const r=await enviar(ed?"corrigir":"abrir",{id:ed,tipo,forn,nf,valor,prods,obs,filial,emissao,pag,chave:nfe?.chave||"",arquivo},"eNova");
+  const r=await enviar(ed?"corrigir":"abrir",{id:ed,tipo,forn,nf,valor,prods,obs,filial,emissao,pag,chave:nfe?.chave||"",semFin,destacar,transp:transp?.cnpj||"",arquivo},"eNova");
   $("bNova").disabled=false;if(!r)return;
   limparForm();show("pend");flash(ed?`Solicitação #${ed} reenviada ao fiscal.`:`Solicitação #${r.id} aberta e enviada para Pendentes.`);
 };
@@ -839,11 +921,30 @@ async function removerNF(i){
 /* ---------- ações do fiscal ---------- */
 const ACOES={
   concluir:{tit:"Concluir",ok:"Concluir",campo:"Comentário do fiscal (opcional)"},
+  justificar:{tit:"Justificar não emissão",ok:"Registrar justificativa",campo:"Justificativa (obrigatória)",falta:"Explique por que a NF de crédito não foi emitida."},
   devolver:{tit:"Devolver",ok:"Devolver",campo:"Motivo da devolução (obrigatório)",falta:"Explique o motivo da devolução."},
   pedir:{tit:"Pedir cancelamento de",ok:"Enviar pedido",campo:"Motivo do cancelamento (obrigatório)",falta:"Explique o motivo do cancelamento."},
   cancelar:{tit:"Cancelar",ok:"Confirmar cancelamento",campo:"Motivo do cancelamento (obrigatório)",falta:"Explique o motivo do cancelamento."},
   recusar:{tit:"Recusar cancelamento de",ok:"Recusar pedido",campo:"Motivo da recusa (obrigatório)",falta:"Explique o motivo da recusa."}
 };
+/* ---------- e-mails em cópia na conclusão; o histórico vem das solicitações já concluídas ---------- */
+let ccLista=[];
+const historicoCc=()=>[...new Set(load().itens.filter(i=>i.cc).sort((a,b)=>String(b.dataC||b.dataJ).localeCompare(String(a.dataC||a.dataJ))||b.id-a.id).flatMap(i=>i.cc))];
+function desenhaCc(){
+  $("ccChips").replaceChildren(...ccLista.map(e=>{const b=botao(e+"  ✕","sec",()=>{ccLista=ccLista.filter(x=>x!==e);desenhaCc()});b.type="button";b.title="Remover";return b}));
+  $("histCc").replaceChildren(...historicoCc().filter(e=>!ccLista.includes(e)).map(e=>{const o=document.createElement("option");o.value=e;return o}));
+}
+// junta o que está digitado à lista; devolve false se o endereço for inválido
+function juntaCc(){
+  const partes=$("ccNovo").value.split(/[;,\s]+/).map(e=>e.trim().toLowerCase()).filter(Boolean);
+  if(partes.some(e=>!/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)))return fail("eDlg","Há um e-mail inválido na cópia."),false;
+  const todos=[...new Set([...ccLista,...partes])];
+  if(todos.length>10)return fail("eDlg","No máximo 10 e-mails em cópia."),false;
+  ccLista=todos;$("ccNovo").value="";fail("eDlg");desenhaCc();return true;
+}
+$("ccAdd").onclick=()=>juntaCc();
+$("ccNovo").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();juntaCc()}};
+
 function abrirDlg(acao,i){
   dlgAcao={acao,id:i.id};$("fDlg").reset();fail("eDlg");$("okDlg").disabled=false;
   const a=ACOES[acao];
@@ -851,10 +952,12 @@ function abrirDlg(acao,i){
   $("lObsF").textContent=a.campo;
   $("boxNota").hidden=acao!=="concluir";fail("difNota");$("vNota").removeAttribute("aria-invalid");
   $("boxAnexo").hidden=!(acao==="concluir"&&i.tipo==="parcial");
-  $("dInfo").textContent=acao==="concluir"&&i.tipo==="total"?"NF anexada pelo comprador: "+i.anexo.nome+". Confira antes de concluir.":acao==="cancelar"?"Depois de cancelada, a solicitação não volta para Pendentes.":"";
+  $("dInfo").textContent=acao==="concluir"&&i.tipo==="total"?"NF anexada pelo comprador: "+i.anexo.nome+". Confira antes de concluir.":acao==="cancelar"?"Depois de cancelada, a solicitação não volta para Pendentes.":acao==="justificar"?"A solicitação sai de Pendentes, vai para Justificadas e não volta. A NF de crédito continua sem emissão.":"";
   if(acao==="cancelar"&&i.canc)$("obsF").value=i.canc.motivo;
+  if(acao==="concluir"&&i.semFin)$("dInfo").textContent+=`${$("dInfo").textContent?" ":""}Sem financeiro: ${i.semFin==="sim"?"Sim":"Não"}. Destacar transportador: ${i.transp?nomeTransp(i.transp):"Não"}.`;
   $("okDlg").textContent=a.ok;
   $("cancel").textContent="Voltar";
+  $("boxCc").hidden=acao!=="concluir"&&acao!=="justificar";ccLista=[];desenhaCc();
   ajustaTirar();$("dlg").showModal();
 }
 $("anexo").onchange=()=>fail("eDlg");
@@ -874,12 +977,14 @@ $("fDlg").onsubmit=async e=>{
     if(!f)return fail("eDlg","Anexe a nota emitida para concluir.");
     try{arquivo=await lerArquivo(f)}catch(err){return fail("eDlg",err)}
   }
+  const comCopia=acao==="concluir"||acao==="justificar";
+  if(comCopia&&!juntaCc())return;
   $("okDlg").disabled=true;
-  const r=await enviar(acao,{id,nota,arquivo,nfE,vE},"eDlg");
+  const r=await enviar(acao,{id,nota,arquivo,nfE,vE,cc:comCopia?ccLista:[]},"eDlg");
   $("okDlg").disabled=false;if(!r)return;
   $("dlg").close();
-  show(acao==="concluir"?"conc":acao==="cancelar"?"canc":"pend");
-  flash(`Solicitação #${id}: ${{concluir:"concluída",devolver:"devolvida ao comprador",pedir:"pedido de cancelamento enviado",cancelar:"cancelada",recusar:"cancelamento recusado"}[acao]}.`);
+  show(acao==="concluir"?"conc":acao==="justificar"?"just":acao==="cancelar"?"canc":"pend");
+  flash(`Solicitação #${id}: ${{concluir:"concluída",justificar:"não emissão justificada",devolver:"devolvida ao comprador",pedir:"pedido de cancelamento enviado",cancelar:"cancelada",recusar:"cancelamento recusado"}[acao]}.`);
 };
 
 /* ---------- início ---------- */
