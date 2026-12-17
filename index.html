@@ -408,6 +408,7 @@ function card(i){
       if(b.disabled)act.append(el("span","hint","Libera quando o comprador anexar a NF"));
     }
   }
+  if(aberta&&!i.canc&&comp&&i.tipo==="total"&&i.anexo)act.append(botao("Remover NF","sec",()=>removerNF(i)));
   if(aberta&&!i.canc)act.append(botao(pode?"Cancelar solicitação":"Pedir cancelamento","sec",()=>abrirDlg(pode?"cancelar":"pedir",i)));
   c.append(act);
   const det=el("details"), ul=el("ul");
@@ -551,6 +552,10 @@ function renderUsers(){
     if(u.login!==me.login)act.append(botao("Redefinir senha","sec",async()=>{
       const r=await enviar("redefinirSenha",{login:u.login});if(r)mostrarTemp(u.nome,u.login,r.temp);
     }));
+    if(u.login!==me.login)act.append(botao("Excluir cadastro","sec",async()=>{
+      if(!confirm(`Excluir o cadastro de ${u.nome} (${u.login})? A pessoa perde o acesso e essa ação não tem volta.`))return;
+      if(await enviar("excluirUsuario",{login:u.login}))flash(`Cadastro de ${u.nome} excluído.`);
+    }));
     c.append(top,linha,act);return c;
   }));
 }
@@ -661,7 +666,7 @@ function usarXml(n){
   $("filial").value=filial||"";$("filial").disabled=!!filial;
   fail("xmlAviso",filial?"":`Atenção: o destinatário do XML (CNPJ ${n.cnpj||"não informado"}) não está na lista de filiais. Confira se a nota é da empresa e selecione a filial.`);
   $("xmlInfo").textContent=`XML lido: ${n.itens.length} ${n.itens.length===1?"produto":"produtos"}. Escolha o tipo e os produtos a devolver.`;
-  limparProds(n.itens);tipoChange();fail("eNova");
+  limparProds(n.itens);tipoChange();fail("eNova");ajustaTirar();
 }
 // total devolve tudo e trava; parcial deixa escolher
 function marcarXml(){
@@ -684,8 +689,18 @@ $("xml").onchange=async()=>{
 };
 function limparXml(){
   if(nfe){for(const id of ["forn","nf","emissao","valor","filial","pag"])$(id).value="";limparProds()}
-  nfe=null;travar(false);fail("xmlAviso");$("xmlInfo").textContent="Sem o XML, preencha à mão.";
+  nfe=null;travar(false);fail("xmlAviso");$("xmlInfo").textContent="Sem o XML, preencha à mão.";ajustaTirar();
 }
+
+/* ---------- cancelar um arquivo escolhido ---------- */
+const TIRAR=[["xml","Remover XML"],["nfNova","Remover arquivo"],["anexo","Remover arquivo"]].map(([id,rotulo])=>{
+  const b=el("button","sec",rotulo);b.type="button";b.id="tirar_"+id;b.hidden=true;b.style.marginTop="6px";
+  $(id).after(b);
+  b.onclick=()=>{$(id).value="";if(id==="xml")limparXml();if(id==="anexo")fail("eDlg");ajustaTirar()};
+  $(id).addEventListener("change",()=>ajustaTirar());
+  return [id,b];
+});
+function ajustaTirar(){for(const [id,b] of TIRAR)b.hidden=!($(id).files.length||(id==="xml"&&nfe))}
 
 /* ---------- produtos devolvidos ---------- */
 const qtde=t=>/^\d{1,9}([.,]\d{1,3})?$/.test(t)?Number(t.replace(",",".")):NaN;
@@ -745,7 +760,7 @@ function corrigir(i){
   $("tipo").value=i.tipo;tipoChange();
   $("data").value=br(i.data);$("filial").value=i.filial;$("emissao").value=i.emissao;$("pag").value=i.pag;$("forn").value=i.forn;$("nf").value=i.nf;$("valor").value=money(i.valor);
   if(i.chave){nfe={chave:i.chave};travar(true);$("xmlInfo").textContent="Dados vieram do XML. Para incluir outros produtos da nota, envie o XML de novo."}
-  limparProds(i.prods);marcarXml();
+  limparProds(i.prods);marcarXml();ajustaTirar();
   $("obs").value=i.obs;$("bNova").textContent="Reenviar ao fiscal";$("cancelEd").hidden=false;
   flash("Devolvida pelo fiscal: "+i.motivo);show("nova");
 }
@@ -790,6 +805,10 @@ $("pick").onchange=async()=>{
     if(await enviar("anexar",{id:pickId,arquivo}))flash(`NF anexada à solicitação #${pickId}. Agora o fiscal pode concluir.`);
   }catch(err){flash(String(err))}
 };
+async function removerNF(i){
+  if(!confirm(`Remover a NF "${i.anexo.nome}" da solicitação #${i.id}?`))return;
+  if(await enviar("removerAnexo",{id:i.id}))flash(`NF removida da solicitação #${i.id}.`);
+}
 
 /* ---------- ações do fiscal ---------- */
 const ACOES={
@@ -810,7 +829,7 @@ function abrirDlg(acao,i){
   if(acao==="cancelar"&&i.canc)$("obsF").value=i.canc.motivo;
   $("okDlg").textContent=a.ok;
   $("cancel").textContent="Voltar";
-  $("dlg").showModal();
+  ajustaTirar();$("dlg").showModal();
 }
 $("anexo").onchange=()=>fail("eDlg");
 $("cancel").onclick=()=>$("dlg").close();
