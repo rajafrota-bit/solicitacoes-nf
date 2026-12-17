@@ -260,7 +260,7 @@ dialog .actions{justify-content:flex-end;margin-top:16px}
   <label for="nNome">Nome completo</label><input id="nNome" maxlength="60" autocomplete="off">
   <label for="nUser">Usuário</label><input id="nUser" maxlength="20" autocomplete="off">
   <label for="nEmail">E-mail para avisos</label><input id="nEmail" type="email" maxlength="80" autocomplete="off">
-  <label for="nFunc">Função</label><select id="nFunc"><option value="">Selecione</option><option value="comprador">Comprador</option><option value="fiscal">Setor fiscal</option></select>
+  <label for="nFunc">Função</label><select id="nFunc"><option value="">Selecione</option><option value="comprador">Comprador</option><option value="fiscal">Setor fiscal</option><option value="ti">TI (acesso a tudo)</option></select>
   <p class="err" id="eNovo" role="alert" hidden></p>
   <div class="actions"><button type="button" class="sec" id="cancelNovo">Cancelar</button><button id="okNovo">Criar usuário</button></div>
 </form></dialog>
@@ -287,7 +287,7 @@ const API_URL="https://script.google.com/macros/s/AKfycbyzPTj_se8hwytJeJZGOZpD-e
 const MAX=5*1024*1024, PRAZO=3;
 const FILIAIS=[["MG","0001-17"],["BA","0002-06"],["ES","0004-60"],["PE","0005-40"],["PA","0006-21"],["BA","0007-02"],["SP","0008-93"],["MA","0009-74"],["GO","0010-08"],["MG","0011-99"],["ES","0012-70"],["MG","0013-50"],["PE","0014-31"]].map(([uf,fim])=>`${uf} · 23.808.561/${fim}`);
 for(const f of FILIAIS)$("filial").append(new Option(f,f));
-const FUNC={comprador:"Comprador",fiscal:"Setor fiscal"}, TIPO={total:"Recusa total",parcial:"Recusa parcial"};
+const FUNC={comprador:"Comprador",fiscal:"Setor fiscal",ti:"TI"}, TIPO={total:"Recusa total",parcial:"Recusa parcial"};
 let me=null, db={itens:[],usuarios:[],transportadores:[]}, hoje="", cadastro=false, editando=null, dlgAcao=null, pickId=null, ocupado=false, tabAtual="nova", versaoTela=0, downloads=null;
 const sess={get:()=>{try{return sessionStorage.getItem("nf.token")}catch(e){return null}},set:t=>{try{t?sessionStorage.setItem("nf.token",t):sessionStorage.removeItem("nf.token")}catch(e){}}};
 let token=sess.get();
@@ -444,7 +444,7 @@ function card(i){
   if(i.canc)c.append(el("div","obs dev",`Cancelamento pedido por ${i.canc.por}: ${i.canc.motivo}`));
   if(i.status==="J")c.append(el("div","obs dev","Justificativa da não emissão: "+i.justJ));
   if(i.status==="X")c.append(el("div","obs dev","Motivo do cancelamento: "+i.motivoX));
-  const act=el("div","actions"), comp=me.funcao==="comprador";
+  const act=el("div","actions"), comp=atua("comprador"), fisc=atua("fiscal");
   if(i.anexo)act.append(botao("Baixar anexo: "+i.anexo.nome,"sec",()=>baixar(i)));
   const aberta=i.status==="P"||i.status==="D", pode=me.cancela;
   if(aberta&&i.canc){
@@ -456,8 +456,9 @@ function card(i){
   }else if(i.status==="P"){
     if(comp){
       if(i.tipo==="total")act.append(botao(i.anexo?"Substituir NF":"Anexar NF",i.anexo?"sec":null,()=>{pickId=i.id;$("pick").value="";$("pick").click()}));
-      else act.append(el("span","hint","Aguardando o setor fiscal"));
-    }else{
+      else if(!fisc)act.append(el("span","hint","Aguardando o setor fiscal"));
+    }
+    if(fisc){
       const b=botao("Concluir solicitação",null,()=>abrirDlg("concluir",i));
       b.disabled=i.tipo==="total"&&!i.anexo;
       act.append(b);
@@ -539,8 +540,10 @@ function renderInfo(){
 $("mes").onchange=$("medida").onchange=()=>renderInfo();
 
 /* ---------- transportadores ---------- */
+// TI atua como comprador e como fiscal
+const atua=f=>!!me&&(me.funcao===f||me.funcao==="ti");
 // quem vê cada aba; o administrador vê todas
-const podeCad=()=>!!me&&(!!me.admin||me.funcao==="fiscal"), podeNova=()=>!!me&&(!!me.admin||me.funcao==="comprador");
+const podeCad=()=>!!me&&(!!me.admin||atua("fiscal")), podeNova=()=>!!me&&(!!me.admin||atua("comprador"));
 const cnpjLimpo=s=>String(s).toUpperCase().replace(/[.\/\-\s]/g,"");
 const cnpjFmt=c=>c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/,"$1.$2.$3/$4-$5");
 // vale o CNPJ numérico e o alfanumérico (letras valem o código ASCII menos 48)
@@ -652,11 +655,14 @@ function renderUsers(){
     const top=el("div","top"),h=el("div");h.append(el("b",null,u.nome),document.createTextNode(" · "+u.login+(u.login===me.login?" (você)":"")));
     top.append(h,el("span","st "+(u.status==="pendente"?"dev":u.status==="ativo"?"fim":""),{pendente:"Aguardando aprovação",ativo:"Ativo",inativo:"Desativado"}[u.status]));
     const linha=el("div","ulinha");
-    const [lf,f]=escolha("Função",[["comprador","Comprador"],["fiscal","Setor fiscal"]],u.funcao);
+    const [lf,f]=escolha("Função",[["comprador","Comprador"],["fiscal","Setor fiscal"],["ti","TI (acesso a tudo)"]],u.funcao);
     const [ls,st]=escolha("Situação",[["ativo","Ativo"],["inativo","Desativado"]],u.status==="inativo"?"inativo":"ativo");
     const [la,a]=escolha("Administrador",SIMNAO,u.admin?"sim":"nao");
     const [lc,k]=escolha("Pode cancelar",SIMNAO,u.cancela?"sim":"nao");
     const le=el("label",null,"E-mail"),em=el("input");em.type="email";em.maxLength=80;em.value=u.email||"";em.className="uEmail";le.append(em);
+    // TI sempre é administrador e pode cancelar; ao sair de TI, essas permissões voltam para Não
+    let antes=f.value;a.disabled=k.disabled=antes==="ti";
+    f.onchange=()=>{if(f.value==="ti")a.value=k.value="sim";else if(antes==="ti"){k.value="nao";a.value=u.login===me.login?"sim":"nao"}a.disabled=k.disabled=f.value==="ti";antes=f.value};
     linha.append(le,lf,ls,la,lc);
     const act=el("div","actions");
     act.append(botao(u.status==="pendente"?"Aprovar":"Salvar",null,async()=>{
@@ -710,7 +716,7 @@ function tipoChange(){
   $("boxCred").hidden=t!=="parcial";
   marcarXml();
   $("lProds").textContent=t==="total"?"Produtos a devolver (opcional na recusa total)":"Produtos a devolver";
-  $("boxNfNova").hidden=!(t==="total"&&me?.funcao==="comprador");
+  $("boxNfNova").hidden=!(t==="total"&&atua("comprador"));
   $("hTipo").textContent=t==="total"?"O fornecedor emite a nota; o comprador anexa e o fiscal conclui.":t==="parcial"?"O setor fiscal emite a nota do produto recusado e anexa ao concluir.":"";
 }
 $("tipo").onchange=tipoChange;
