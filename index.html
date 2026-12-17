@@ -478,7 +478,7 @@ function card(i){
 function render(){
   if(!me||!hoje)return;
   const {itens}=load();
-  const abertas=itens.filter(i=>i.status==="P"||i.status==="D").sort((a,b)=>a.data.localeCompare(b.data)||a.id-b.id);
+  const abertas=itens.filter(i=>i.status==="P"||i.status==="D").sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id);
   const feitas=itens.filter(i=>i.status==="C").sort((a,b)=>b.dataC.localeCompare(a.dataC)||b.id-a.id);
   const justificadas=itens.filter(i=>i.status==="J").sort((a,b)=>b.dataJ.localeCompare(a.dataJ)||b.id-a.id);
   const canceladas=itens.filter(i=>i.status==="X").sort((a,b)=>b.dataX.localeCompare(a.dataX)||b.id-a.id);
