@@ -208,7 +208,7 @@ body.espera,body.espera button{cursor:progress}
       <form class="card" id="fTransp" novalidate>
         <h2 class="grupo">Cadastrar transportador</h2>
         <div class="row"><div><label for="trNome">Razão social</label><input id="trNome" maxlength="80" autocomplete="off"></div>
-          <div><label for="trCnpj">CNPJ</label><input id="trCnpj" maxlength="18" autocomplete="off" placeholder="00.000.000/0000-00"></div></div>
+          <div><label for="trCnpj">CNPJ</label><input id="trCnpj" maxlength="24" autocomplete="off" placeholder="00.000.000/0000-00"></div></div>
         <p class="err" id="eTransp" role="alert" hidden></p>
         <p class="actions"><button id="bTransp">Cadastrar</button></p>
       </form>
@@ -569,7 +569,15 @@ function renderCad(){
     c.append(top);return c;
   }));
 }
-["trNome","trCnpj"].forEach(id=>$(id).oninput=()=>fail("eTransp"));
+$("trNome").oninput=()=>fail("eTransp");
+// põe pontos, barra e traço enquanto digita; o separador só entra quando há caractere depois dele
+const mascaraCnpj=s=>s.replace(/[^0-9A-Z]/g,"").slice(0,14).replace(/^(.{2})(?=.)/,"$1.").replace(/^(.{2}\..{3})(?=.)/,"$1.").replace(/^(.{2}\..{3}\..{3})(?=.)/,"$1/").replace(/^(.{2}\..{3}\..{3}\/.{4})(?=.)/,"$1-");
+$("trCnpj").oninput=e=>{
+  const c=e.target, valor=c.value.toUpperCase(), antes=valor.slice(0,c.selectionStart).replace(/[^0-9A-Z]/g,"").length;
+  c.value=mascaraCnpj(valor);
+  let p=0;for(let n=0;p<c.value.length&&n<antes;p++)if(/[0-9A-Z]/.test(c.value[p]))n++;
+  c.setSelectionRange(p,p);fail("eTransp");
+};
 $("fTransp").onsubmit=async e=>{
   e.preventDefault();fail("eTransp");
   const nome=$("trNome").value.trim(), cnpj=cnpjLimpo($("trCnpj").value);
